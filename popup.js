@@ -3,7 +3,8 @@
   'use strict';
 
   const $ = id => document.getElementById(id);
-  const PADRAO = { ativo: true, velocidade: 1, voz: '' };
+  const PADRAO = { ativo: true, velocidade: 1, voz: '', volume: 1 };
+  const formatarVolume = v => Math.round(v * 100) + '%';
   const formatarVelocidade = v => String(v).replace('.', ',') + 'x';
   const idiomaVoz = v => (v.lang || '').replace('_', '-').toLowerCase();
 
@@ -61,6 +62,10 @@
     const vel = Math.min(2, Math.max(0.5, Number(config.velocidade) || 1));
     $('velocidade').value = vel;
     $('velValor').textContent = formatarVelocidade(vel);
+    const vol = Math.min(1, Math.max(0, Number(config.volume)));
+    const volume = isFinite(vol) ? vol : 1;
+    $('volume').value = volume;
+    $('volValor').textContent = formatarVolume(volume);
     preencherVozes();
   });
 
@@ -79,6 +84,13 @@
     chrome.storage.sync.set({ velocidade: v });
   });
 
+  $('volume').addEventListener('input', e => {
+    $('volValor').textContent = formatarVolume(Number(e.target.value));
+  });
+  $('volume').addEventListener('change', e => {
+    chrome.storage.sync.set({ volume: Number(e.target.value) });
+  });
+
   $('voz').addEventListener('change', e => {
     config.voz = e.target.value;
     chrome.storage.sync.set({ voz: e.target.value });
@@ -90,6 +102,7 @@
     const voz = vozSelecionada();
     if (voz) { u.voice = voz; u.lang = voz.lang; } else { u.lang = 'pt-BR'; }
     u.rate = Number($('velocidade').value) || 1;
+    u.volume = Number($('volume').value);
     setTimeout(() => speechSynthesis.speak(u), 50);
   });
 })();

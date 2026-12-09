@@ -32,9 +32,10 @@ COMO USAR
     ⏸ / ▶  pausa e continua do mesmo ponto
     5s ⏩   avança 5 segundos
     − / +   velocidade de 0,5x a 2x
+    🔉 / 🔊  volume de 0% a 100%
     ✕       para a leitura (a tecla Esc também para)
 - Clique no ícone da extensão para ligar/desligar a leitura automática,
-  ajustar a velocidade, escolher a voz e testar a voz.
+  ajustar a velocidade e o volume, escolher a voz e testar a voz.
 
 Observações:
 - O Chrome não permite extensões em páginas internas (chrome://...), na Chrome Web Store

@@ -7,8 +7,8 @@ Extensão do Google Chrome (Manifest V3) que lê em voz alta, em português do B
 - Leitura automática ao soltar o mouse depois de selecionar um texto (em todos os sites e iframes).
 - Prioriza vozes pt-BR "Google" ou "Natural/Online"; se não houver nenhuma, usa qualquer voz pt-BR.
 - Textos longos são divididos em trechos de até ~200 caracteres, cortados em pontuação ou espaço.
-- Barra de controles flutuante, dentro de um Shadow DOM para o CSS do site não interferir: ⏪ 5s, ⏸/▶, 5s ⏩, velocidade de 0,5x a 2x e ✕ (a tecla Esc também para).
-- Popup com liga/desliga, velocidade, escolha de voz e "Testar voz". As opções ficam salvas em `chrome.storage.sync` e são aplicadas na hora.
+- Barra de controles flutuante, dentro de um Shadow DOM para o CSS do site não interferir: ⏪ 5s, ⏸/▶, 5s ⏩, velocidade de 0,5x a 2x, volume de 0% a 100% (🔉/🔊) e ✕ (a tecla Esc também para).
+- Popup com liga/desliga, velocidade, volume, escolha de voz e "Testar voz". As opções ficam salvas em `chrome.storage.sync` e são aplicadas na hora.
 
 ## Instalação
 

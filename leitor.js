@@ -18,10 +18,11 @@
   const VEL_MIN = 0.5;
   const VEL_MAX = 2;
   const VEL_PASSO = 0.25;
+  const VOL_PASSO = 0.1;
   const ATRASO_FALA_MS = 60;
   const ID_FRAME = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-  const config = { ativo: true, velocidade: 1, voz: '' };
+  const config = { ativo: true, velocidade: 1, voz: '', volume: 1 };
 
   const estado = {
     texto: '',
@@ -41,6 +42,7 @@
   let textoNoMousedown = '';
   let vigia = null;
   let salvarVelTimer = null;
+  let salvarVolTimer = null;
 
   // ---------------------------------------------------------------------------
   // Utilitários
@@ -54,6 +56,12 @@
   }
 
   const formatarVelocidade = v => String(v).replace('.', ',') + 'x';
+  const normalizarVolume = v => {
+    const n = Number(v);
+    if (!isFinite(n)) return 1;
+    return limitar(Math.round(n * 10) / 10, 0, 1);
+  };
+  const formatarVolume = v => Math.round(v * 100) + '%';
   const normalizarTexto = t => (t || '').replace(/\s+/g, ' ').trim();
 
   function inicioDaPalavra(pos) {
@@ -168,6 +176,7 @@
     const voz = escolherVoz();
     if (voz) { u.voice = voz; u.lang = voz.lang; } else { u.lang = 'pt-BR'; }
     u.rate = config.velocidade;
+    u.volume = config.volume;
 
     Object.assign(estado, {
       pos: ini,
@@ -266,6 +275,20 @@
     if (lendo) falarDe(pos); else atualizarBarra();
   }
 
+  // O volume de uma fala já iniciada não muda; recomeça do ponto atual com o novo volume.
+  function definirVolume(valor, salvar) {
+    const novo = normalizarVolume(valor);
+    if (novo === config.volume) { atualizarBarra(); return; }
+    const lendo = estado.ativo && !estado.pausado;
+    const pos = lendo ? posicaoAtual() : null;
+    config.volume = novo;
+    if (salvar) {
+      clearTimeout(salvarVolTimer);
+      salvarVolTimer = setTimeout(() => salvarConfig({ volume: config.volume }), 400);
+    }
+    if (lendo) falarDe(pos); else atualizarBarra();
+  }
+
   function lerTexto(texto) {
     estado.texto = texto;
     avisarOutrasLeituras();
@@ -300,11 +323,12 @@
   }
 
   try {
-    chrome.storage.sync.get({ ativo: true, velocidade: 1, voz: '' }, r => {
+    chrome.storage.sync.get({ ativo: true, velocidade: 1, voz: '', volume: 1 }, r => {
       if (chrome.runtime.lastError || !r) return;
       config.ativo = r.ativo !== false;
       config.velocidade = normalizarVelocidade(r.velocidade);
       config.voz = r.voz || '';
+      config.volume = normalizarVolume(r.volume);
       atualizarBarra();
     });
 
@@ -324,6 +348,7 @@
         if (estado.ativo && !estado.pausado) falarDe(posicaoAtual());
       }
       if (mud.velocidade) definirVelocidade(mud.velocidade.newValue, false);
+      if (mud.volume) definirVolume(mud.volume.newValue, false);
     });
   } catch (e) { /* ignora */ }
 
@@ -357,6 +382,7 @@
     button[disabled] { opacity: .35; cursor: default; background: transparent; }
     .principal { background: #3b82f6; min-width: 38px; font-size: 15px; }
     .principal:hover { background: #2f6fe0; }
+    .volume { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; color: #cfd6e4; }
     .velocidade { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; color: #cfd6e4; }
     .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); margin: 0 4px; }
     .fechar:hover { background: #e5484d; }
@@ -385,6 +411,10 @@
         <span class="velocidade" title="Velocidade">1x</span>
         <button data-acao="mais" title="Aumentar velocidade">+</button>
         <span class="sep"></span>
+        <button data-acao="volMenos" title="Diminuir volume">🔉</button>
+        <span class="volume" title="Volume">100%</span>
+        <button data-acao="volMais" title="Aumentar volume">🔊</button>
+        <span class="sep"></span>
         <button data-acao="parar" class="fechar" title="Parar (Esc)">✕</button>
       </div>
     `;
@@ -394,6 +424,9 @@
     el.menos = raiz.querySelector('[data-acao="menos"]');
     el.mais = raiz.querySelector('[data-acao="mais"]');
     el.velocidade = raiz.querySelector('.velocidade');
+    el.volMenos = raiz.querySelector('[data-acao="volMenos"]');
+    el.volMais = raiz.querySelector('[data-acao="volMais"]');
+    el.volume = raiz.querySelector('.volume');
 
     // Não deixa o clique na barra apagar a seleção nem roubar o foco.
     barra.addEventListener('mousedown', e => e.preventDefault());
@@ -409,6 +442,8 @@
         case 'alternar': estado.pausado ? continuar() : pausar(); break;
         case 'menos': definirVelocidade(config.velocidade - VEL_PASSO, true); break;
         case 'mais': definirVelocidade(config.velocidade + VEL_PASSO, true); break;
+        case 'volMenos': definirVolume(config.volume - VOL_PASSO, true); break;
+        case 'volMais': definirVolume(config.volume + VOL_PASSO, true); break;
         case 'parar': parar(); break;
       }
     });
@@ -432,6 +467,9 @@
     el.velocidade.textContent = formatarVelocidade(config.velocidade);
     el.menos.disabled = config.velocidade <= VEL_MIN;
     el.mais.disabled = config.velocidade >= VEL_MAX;
+    el.volume.textContent = formatarVolume(config.volume);
+    el.volMenos.disabled = config.volume <= 0;
+    el.volMais.disabled = config.volume >= 1;
   }
 
   // ---------------------------------------------------------------------------
