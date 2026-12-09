@@ -1,0 +1,95 @@
+// Leitor de Texto — popup
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const PADRAO = { ativo: true, velocidade: 1, voz: '' };
+  const formatarVelocidade = v => String(v).replace('.', ',') + 'x';
+  const idiomaVoz = v => (v.lang || '').replace('_', '-').toLowerCase();
+
+  let config = { ...PADRAO };
+
+  function vozesPortugues() {
+    const todas = speechSynthesis.getVoices() || [];
+    return todas
+      .filter(v => idiomaVoz(v).startsWith('pt'))
+      .sort((a, b) => {
+        const aBr = idiomaVoz(a) === 'pt-br' ? 0 : 1;
+        const bBr = idiomaVoz(b) === 'pt-br' ? 0 : 1;
+        return aBr - bBr || a.name.localeCompare(b.name, 'pt-BR');
+      });
+  }
+
+  function vozAutomatica(pt) {
+    const br = pt.filter(v => idiomaVoz(v) === 'pt-br');
+    return br.find(v => /google/i.test(v.name)) ||
+           br.find(v => /natural|online/i.test(v.name)) ||
+           br[0] || pt[0] || null;
+  }
+
+  function preencherVozes() {
+    const select = $('voz');
+    const pt = vozesPortugues();
+    const auto = vozAutomatica(pt);
+
+    select.textContent = '';
+    const opAuto = document.createElement('option');
+    opAuto.value = '';
+    opAuto.textContent = auto ? `Automática (${auto.name})` : 'Automática';
+    select.appendChild(opAuto);
+
+    for (const v of pt) {
+      const op = document.createElement('option');
+      op.value = v.voiceURI;
+      op.textContent = `${v.name} (${v.lang})`;
+      select.appendChild(op);
+    }
+
+    select.value = pt.some(v => v.voiceURI === config.voz) ? config.voz : '';
+    $('semVozes').hidden = pt.length > 0;
+  }
+
+  function vozSelecionada() {
+    const pt = vozesPortugues();
+    const uri = $('voz').value;
+    return (uri && pt.find(v => v.voiceURI === uri)) || vozAutomatica(pt);
+  }
+
+  chrome.storage.sync.get(PADRAO, r => {
+    config = { ...PADRAO, ...r };
+    $('ativo').checked = config.ativo !== false;
+    const vel = Math.min(2, Math.max(0.5, Number(config.velocidade) || 1));
+    $('velocidade').value = vel;
+    $('velValor').textContent = formatarVelocidade(vel);
+    preencherVozes();
+  });
+
+  speechSynthesis.addEventListener('voiceschanged', preencherVozes);
+
+  $('ativo').addEventListener('change', e => {
+    chrome.storage.sync.set({ ativo: e.target.checked });
+  });
+
+  $('velocidade').addEventListener('input', e => {
+    $('velValor').textContent = formatarVelocidade(Number(e.target.value));
+  });
+  $('velocidade').addEventListener('change', e => {
+    const v = Number(e.target.value);
+    config.velocidade = v;
+    chrome.storage.sync.set({ velocidade: v });
+  });
+
+  $('voz').addEventListener('change', e => {
+    config.voz = e.target.value;
+    chrome.storage.sync.set({ voz: e.target.value });
+  });
+
+  $('testar').addEventListener('click', () => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('Olá! Esta é a voz que vai ler o texto que você selecionar.');
+    const voz = vozSelecionada();
+    if (voz) { u.voice = voz; u.lang = voz.lang; } else { u.lang = 'pt-BR'; }
+    u.rate = Number($('velocidade').value) || 1;
+    setTimeout(() => speechSynthesis.speak(u), 50);
+  });
+})();

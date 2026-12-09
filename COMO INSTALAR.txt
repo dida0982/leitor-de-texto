@@ -1,0 +1,44 @@
+COMO INSTALAR A EXTENSÃO "LEITOR DE TEXTO" NO GOOGLE CHROME
+============================================================
+
+1. Abra o Google Chrome e digite na barra de endereços:
+   chrome://extensions
+   e aperte Enter.
+
+2. No canto superior direito da página, ligue o "Modo do desenvolvedor".
+
+3. Clique no botão "Carregar sem compactação" (aparece no canto superior esquerdo).
+
+4. Escolha a pasta "Leitor de Texto" que está na sua Área de Trabalho
+   (a pasta que contém o arquivo manifest.json) e clique em "Selecionar pasta".
+
+5. Recarregue as abas que já estavam abertas apertando F5.
+   (A extensão só começa a funcionar nas páginas abertas ou recarregadas depois da instalação.)
+
+
+DEIXAR O ÍCONE FIXO NA BARRA DO CHROME (ao lado dos outros ícones)
+-------------------------------------------------------------------
+1. Clique no ícone de peça de quebra-cabeça (Extensões), no canto superior direito do Chrome.
+2. Ache "Leitor de Texto" na lista.
+3. Clique no alfinete (📌) ao lado do nome.
+O ícone azul de alto-falante passa a ficar sempre visível na barra.
+
+
+COMO USAR
+---------
+- Selecione um texto com o mouse em qualquer site e solte o botão: a leitura começa.
+- Barra no canto inferior direito:
+    ⏪ 5s   volta 5 segundos
+    ⏸ / ▶  pausa e continua do mesmo ponto
+    5s ⏩   avança 5 segundos
+    − / +   velocidade de 0,5x a 2x
+    ✕       para a leitura (a tecla Esc também para)
+- Clique no ícone da extensão para ligar/desligar a leitura automática,
+  ajustar a velocidade, escolher a voz e testar a voz.
+
+Observações:
+- O Chrome não permite extensões em páginas internas (chrome://...), na Chrome Web Store
+  e no leitor de PDF embutido.
+- As melhores vozes costumam ser "Google português do Brasil" e as vozes "Microsoft ... Online (Natural)".
+
+Para atualizar depois de mudar algum arquivo: chrome://extensions > botão de recarregar (↻) no cartão da extensão.
