@@ -1,8 +1,16 @@
 # Leitor de Texto: extensão do Chrome
 
-Extensão do Google Chrome (Manifest V3) que lê em voz alta, em português do Brasil, **qualquer texto que você selecionar em qualquer site**. Você seleciona com o mouse, solta o botão e a leitura começa. Uma barra flutuante permite pausar, voltar, avançar, mudar a velocidade e o volume.
+Extensão do Google Chrome (Manifest V3) que lê em voz alta, em português do Brasil, **qualquer texto que você selecionar em qualquer site**. Se a palavra ou o texto estiver **em inglês, a voz já lê traduzido para o português**. Você seleciona com o mouse, solta o botão e a leitura começa. Uma barra flutuante permite pausar, voltar, avançar, mudar a velocidade e o volume.
 
-Ela usa as vozes que já vêm no navegador (Web Speech API): não tem servidor, não pede cadastro e não envia o seu texto para lugar nenhum.
+É grátis e não tem servidor nem cadastro: usa as vozes do navegador (Web Speech API) e o tradutor embutido do Chrome, que roda no próprio computador.
+
+![Frase em inglês selecionada: a voz lê em português e a tradução aparece acima da barra de controles](prints/frase-em-ingles.png)
+
+Funciona também com uma palavra só:
+
+![A palavra "house" selecionada, com a tradução "casa"](prints/palavra-em-ingles.png)
+
+E textos em português são lidos normalmente:
 
 ![Texto selecionado numa página de questões, com a barra de controles no canto inferior direito](prints/barra-lendo.png)
 
@@ -13,10 +21,12 @@ Ela usa as vozes que já vêm no navegador (Web Speech API): não tem servidor, 
 - **Revisar o que você escreveu:** selecione o seu próprio e-mail, relatório ou TCC. Ouvir em voz alta revela frases truncadas e erros que passam despercebidos na leitura.
 - **Respostas de IA:** selecione a resposta do ChatGPT, do Claude ou do Gemini e ouça em vez de ler.
 - **Acessibilidade:** ajuda pessoas com dislexia, baixa visão, TDAH ou cansaço visual.
-- **Idiomas:** ouça a pronúncia de textos em português com vozes naturais.
+- **Ler em inglês sem travar:** achou uma palavra ou um parágrafo que não entendeu numa documentação, notícia ou fórum? Selecione e ouça em português, sem abrir outra aba.
+- **Aprender vocabulário:** a tradução também aparece escrita, acima da barra.
 
 ## Recursos
 
+- **Tradução automática do inglês:** detecta o idioma sozinha, até com uma palavra só, e lê em português. Num texto misturado, traduz só as frases em inglês.
 - Leitura automática ao **soltar o mouse** depois de selecionar um texto, em qualquer site e dentro de iframes.
 - Funciona também em campos de texto (`textarea` e `input`), **nunca** em campos de senha.
 - Escolhe sozinha a melhor voz pt-BR: primeiro as vozes "Google", depois as "Natural/Online" da Microsoft e, por último, qualquer voz pt-BR.
@@ -35,7 +45,7 @@ Ela usa as vozes que já vêm no navegador (Web Speech API): não tem servidor, 
 | 🔉 80% 🔊 | volume de 0% a 100%, em passos de 10% |
 | ✕ | para a leitura (a tecla **Esc** também para) |
 
-- **Popup** (ao clicar no ícone da extensão): liga e desliga a leitura automática, ajusta velocidade e volume, escolhe a voz e tem o botão "Testar voz". Tudo fica salvo em `chrome.storage.sync` e vale na hora em todas as abas abertas.
+- **Popup** (ao clicar no ícone da extensão): liga e desliga a leitura automática e a tradução, ajusta velocidade e volume, escolhe a voz e tem o botão "Testar voz". Tudo fica salvo em `chrome.storage.sync` e vale na hora em todas as abas abertas.
 
 <p align="center"><img src="prints/popup.png" alt="Popup da extensão" width="310"></p>
 
@@ -46,7 +56,12 @@ Ela usa as vozes que já vêm no navegador (Web Speech API): não tem servidor, 
 3. Ligue o **Modo do desenvolvedor**, no canto superior direito.
 4. Clique em **Carregar sem compactação** e escolha a pasta da extensão (a que tem o `manifest.json`).
 5. Recarregue as abas que já estavam abertas (F5).
-6. Para deixar o ícone sempre visível: clique na peça de quebra-cabeça da barra do Chrome e no alfinete 📌 ao lado de "Leitor de Texto".
+6. Na página que se abre sozinha, clique em **Baixar tradutor**. É só na primeira vez; depois a tradução funciona sem internet.
+7. Para deixar o ícone sempre visível: clique na peça de quebra-cabeça da barra do Chrome e no alfinete 📌 ao lado de "Leitor de Texto".
+
+<p align="center"><img src="prints/popup-baixar.png" alt="Botão Baixar tradutor" width="310"></p>
+
+Precisa do Chrome 138 ou mais novo, no computador.
 
 Para atualizar depois de mudar algum arquivo, volte em `chrome://extensions` e clique em recarregar (↻) no cartão da extensão.
 
@@ -55,6 +70,8 @@ Para atualizar depois de mudar algum arquivo, volte em `chrome://extensions` e c
 ## Como funciona
 
 - **Captura da seleção:** um content script (`leitor.js`) escuta o `mouseup` em todas as páginas. Se houver texto selecionado diferente do que já está sendo lido, a leitura começa.
+- **Detecção do inglês:** o detector (`idioma.js`) compara cada palavra com listas de cerca de 105 mil palavras típicas de um idioma ou do outro. Palavras que existem nos dois, como "time" e "come", são decididas pelo texto em volta da seleção.
+- **Tradução:** o service worker (`fundo.js`) abre uma página invisível (`tradutor.html`, Offscreen API) que usa a [Translator API](https://developer.chrome.com/docs/ai/translator-api) do Chrome. Ela se fecha após 5 minutos sem uso, para liberar memória. Se a tradução falhar, o texto original é lido e a barra avisa.
 - **Avançar e voltar por tempo:** o `speechSynthesis` não permite pular por tempo, então a posição atual é estimada. Quando o evento `onboundary` informa o `charIndex`, a extensão usa esse valor. Quando não informa, calcula tempo decorrido × 14 caracteres por segundo × velocidade. Pular ±5 s soma ou subtrai `5 × 14 × velocidade` caracteres, volta ao início da palavra e recomeça a fala dali.
 - **Pausar de forma confiável:** pausar guarda a posição e cancela a fala; continuar fala de novo a partir da posição guardada. No Chrome, isso funciona melhor que `speechSynthesis.pause()`.
 - **Velocidade e volume durante a leitura:** como uma fala já iniciada não muda de velocidade nem de volume, a extensão recomeça do ponto atual com o novo valor.
@@ -66,15 +83,29 @@ Para atualizar depois de mudar algum arquivo, volte em `chrome://extensions` e c
 
 | Arquivo | Função |
 |---|---|
-| `manifest.json` | configuração da extensão (Manifest V3, permissão só de `storage`) |
+| `manifest.json` | configuração da extensão (Manifest V3, permissões `storage` e `offscreen`) |
 | `leitor.js` | content script: seleção, fala em trechos, barra de controles |
-| `popup.html` / `popup.js` | janela de configurações |
+| `idioma.js` / `palavras.js` | detector de inglês e português e as listas de palavras |
+| `tradutor.html` / `tradutor.js` | página invisível que traduz |
+| `fundo.js` | service worker que liga as abas ao tradutor |
+| `popup.html` / `popup.js` | janela de configurações e download do tradutor |
+| `ferramentas/` | gerador das listas de palavras e testes |
 | `icones/` | ícones 16, 32, 48 e 128 px |
 | `COMO INSTALAR.txt` | passo a passo de instalação em português |
 
+## Testes
+
+- `node ferramentas/testar_idioma.js`: 20 casos de detecção de idioma, com palavras soltas, ambíguas e textos misturados.
+- `node ferramentas/testar_no_chrome.js . saida`: abre o Chrome num perfil temporário, traduz e lê de verdade e gera os prints deste README (Windows).
+
+## Limitações
+
+- Só traduz do inglês. Textos em outros idiomas são lidos como estão.
+- Uma palavra solta é traduzida sem o contexto da frase: "weather" vira "tempo", mas palavras com vários sentidos podem sair com outro. Selecionar a frase inteira dá um resultado melhor.
+
 ## Privacidade
 
-A extensão pede apenas a permissão `storage`, para guardar as suas preferências. O texto selecionado é lido pelas vozes do próprio sistema e do Chrome, sem nenhum servidor próprio. Algumas vozes "Google" e "Online (Natural)" podem ser processadas pela Google ou pela Microsoft, como acontece em qualquer site que usa essas vozes.
+A extensão pede as permissões `storage`, para guardar as suas preferências, e `offscreen`, para traduzir em segundo plano. A detecção e a tradução acontecem no seu computador. Já as vozes "Google" e "Online (Natural)" podem ser processadas pela Google ou pela Microsoft, como em qualquer site que usa essas vozes. Para que nada saia do computador, escolha no popup uma voz local, como "Microsoft Maria".
 
 ## Projeto relacionado
 
@@ -83,3 +114,5 @@ A extensão pede apenas a permissão `storage`, para guardar as suas preferênci
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
+
+As listas em `palavras.js` foram geradas com os dados de frequência do [wordfreq](https://github.com/rspeer/wordfreq), sob CC BY-SA 4.0.

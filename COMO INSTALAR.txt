@@ -15,6 +15,9 @@ COMO INSTALAR A EXTENSÃO "LEITOR DE TEXTO" NO GOOGLE CHROME
 5. Recarregue as abas que já estavam abertas apertando F5.
    (A extensão só começa a funcionar nas páginas abertas ou recarregadas depois da instalação.)
 
+6. Na página que se abre sozinha, clique em "Baixar tradutor" (só na primeira vez).
+   Se ela não abrir, clique no ícone da extensão: o botão também está lá.
+
 
 DEIXAR O ÍCONE FIXO NA BARRA DO CHROME (ao lado dos outros ícones)
 -------------------------------------------------------------------
@@ -27,6 +30,7 @@ O ícone azul de alto-falante passa a ficar sempre visível na barra.
 COMO USAR
 ---------
 - Selecione um texto com o mouse em qualquer site e solte o botão: a leitura começa.
+- Se o texto ou a palavra estiver em inglês, a voz já lê traduzido para o português.
 - Barra no canto inferior direito:
     ⏪ 5s   volta 5 segundos
     ⏸ / ▶  pausa e continua do mesmo ponto
@@ -34,7 +38,7 @@ COMO USAR
     − / +   velocidade de 0,5x a 2x
     🔉 / 🔊  volume de 0% a 100%
     ✕       para a leitura (a tecla Esc também para)
-- Clique no ícone da extensão para ligar/desligar a leitura automática,
+- Clique no ícone da extensão para ligar/desligar a leitura automática e a tradução,
   ajustar a velocidade e o volume, escolher a voz e testar a voz.
 
 Observações:
