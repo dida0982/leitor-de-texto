@@ -1,6 +1,13 @@
-# Leitor de Texto: extensão do Chrome
+# Leitor de Texto: lê em voz alta e traduz do inglês
 
-Extensão do Google Chrome (Manifest V3) que lê em voz alta, em português do Brasil, **qualquer texto que você selecionar em qualquer site**. Se a palavra ou o texto estiver **em inglês, a voz já lê traduzido para o português**. Você seleciona com o mouse, solta o botão e a leitura começa. Uma barra flutuante permite pausar, voltar, avançar, mudar a velocidade e o volume.
+São duas ferramentas que se completam:
+
+| Ferramenta | Onde lê |
+|---|---|
+| **Extensão do Chrome** | qualquer site |
+| **[Programa para Windows](#programa-para-windows)** | qualquer programa: Word, WhatsApp, VS Code, PDF, Bloco de Notas... |
+
+A extensão do Google Chrome (Manifest V3) lê em voz alta, em português do Brasil, **qualquer texto que você selecionar em qualquer site**. Se a palavra ou o texto estiver **em inglês, a voz já lê traduzido para o português**. Você seleciona com o mouse, solta o botão e a leitura começa. Uma barra flutuante permite pausar, voltar, avançar, mudar a velocidade e o volume.
 
 É grátis e não tem servidor nem cadastro: usa as vozes do navegador (Web Speech API) e o tradutor embutido do Chrome, que roda no próprio computador.
 
@@ -49,7 +56,7 @@ E textos em português são lidos normalmente:
 
 <p align="center"><img src="prints/popup.png" alt="Popup da extensão" width="310"></p>
 
-## Instalação
+## Instalação da extensão
 
 1. Baixe este repositório (botão verde **Code → Download ZIP**) e extraia, ou faça `git clone`.
 2. No Chrome, abra `chrome://extensions`.
@@ -67,7 +74,34 @@ Para atualizar depois de mudar algum arquivo, volte em `chrome://extensions` e c
 
 > O Chrome não permite extensões nas páginas internas (`chrome://`), na Chrome Web Store e no leitor de PDF embutido.
 
-## Como funciona
+## Programa para Windows
+
+Fica perto do relógio e lê o que você selecionar em **qualquer programa**, com o mouse ou com Shift e as setas. Se estiver em inglês, já lê em português. No Chrome ele fica quieto por padrão, para não falar junto com a extensão.
+
+![Menu do programa, perto do relógio do Windows](prints/menu-windows.png)
+
+**Instalar:** com o [Python](https://www.python.org/downloads/) instalado, baixe o repositório inteiro e abra `windows/instalar.bat`. Ele instala o necessário, baixa o tradutor (cerca de 66 MB, uma vez) e passa a abrir com o Windows. Para abrir manualmente, use `windows/abrir.bat`.
+
+| Atalho | O que faz |
+|---|---|
+| Esc | para a leitura |
+| Ctrl+Alt+P | pausa e continua |
+| Ctrl+Alt+L | liga e desliga a leitura automática |
+
+Exemplos de traduções feitas pelo programa:
+
+| Selecionado | O que a voz lê |
+|---|---|
+| house | Casa |
+| weather | tempo |
+| The server returned an error because the file was not found. | O servidor devolveu um erro porque o arquivo não foi encontrado. |
+| Hoje aprendi uma frase. The house is beautiful. Gostei muito dela. | Hoje aprendi uma frase. A casa é linda. Gostei muito dela. |
+
+**Como funciona:** ao soltar o mouse, o programa copia a seleção com Ctrl+Insert, devolve o que estava na área de transferência e fala com a voz pt-BR do Windows (SAPI). A tradução (`windows/traducao.py`) usa o modelo aberto do [Argos Translate](https://github.com/argosopentech/argos-translate) com CTranslate2, sem internet, só no processador e com 2 threads, e sai da memória após 5 minutos sem uso.
+
+**Privacidade:** o texto não sai do computador. As 50 últimas leituras (80 primeiros caracteres de cada) ficam em `%APPDATA%\LeitorSelecao\registro.txt`, para conferir se está funcionando.
+
+## Como funciona a extensão
 
 - **Captura da seleção:** um content script (`leitor.js`) escuta o `mouseup` em todas as páginas. Se houver texto selecionado diferente do que já está sendo lido, a leitura começa.
 - **Detecção do inglês:** o detector (`idioma.js`) compara cada palavra com listas de cerca de 105 mil palavras típicas de um idioma ou do outro. Palavras que existem nos dois, como "time" e "come", são decididas pelo texto em volta da seleção.
@@ -89,6 +123,7 @@ Para atualizar depois de mudar algum arquivo, volte em `chrome://extensions` e c
 | `tradutor.html` / `tradutor.js` | página invisível que traduz |
 | `fundo.js` | service worker que liga as abas ao tradutor |
 | `popup.html` / `popup.js` | janela de configurações e download do tradutor |
+| `windows/` | programa para Windows (`leitor_selecao.py`) e a tradução dele (`traducao.py`) |
 | `ferramentas/` | gerador das listas de palavras e testes |
 | `icones/` | ícones 16, 32, 48 e 128 px |
 | `COMO INSTALAR.txt` | passo a passo de instalação em português |
@@ -101,6 +136,7 @@ Para atualizar depois de mudar algum arquivo, volte em `chrome://extensions` e c
 ## Limitações
 
 - Só traduz do inglês. Textos em outros idiomas são lidos como estão.
+- No programa para Windows, palavras soltas que existem nos dois idiomas, como "time", são lidas em português. Na extensão, a página em volta desempata.
 - Uma palavra solta é traduzida sem o contexto da frase: "weather" vira "tempo", mas palavras com vários sentidos podem sair com outro. Selecionar a frase inteira dá um resultado melhor.
 
 ## Privacidade
@@ -115,4 +151,4 @@ A extensão pede as permissões `storage`, para guardar as suas preferências, e
 
 MIT. Veja [LICENSE](LICENSE).
 
-As listas em `palavras.js` foram geradas com os dados de frequência do [wordfreq](https://github.com/rspeer/wordfreq), sob CC BY-SA 4.0.
+As listas em `palavras.js` foram geradas com os dados de frequência do [wordfreq](https://github.com/rspeer/wordfreq), sob CC BY-SA 4.0. O modelo do programa para Windows deriva do [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), de Jörg Tiedemann e Santhosh Thottingal, sob CC BY 4.0.

@@ -24,7 +24,7 @@ PASTA = Path(__file__).resolve().parent
 DADOS = Path(os.environ.get('APPDATA') or PASTA) / 'LeitorSelecao'
 MODELO = DADOS / 'modelo'
 URL = 'https://argos-net.com/v1/translate-en_pb-1_9.argosmodel'
-SHA256 = ''
+SHA256 = '1d1cd5e9540c6b38c258bed002a42d3b311b8a189acb74feaa311ef30d175c5b'
 
 THREADS = 2           # poucos núcleos, para não esquentar o computador
 OCIOSO_S = 5 * 60     # sem uso por 5 minutos, tira o modelo da memória
