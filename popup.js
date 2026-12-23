@@ -3,7 +3,7 @@
   'use strict';
 
   const $ = id => document.getElementById(id);
-  const PADRAO = { ativo: true, velocidade: 1, voz: '', volume: 1 };
+  const PADRAO = { ativo: true, traduzir: true, velocidade: 1, voz: '', volume: 1 };
   const formatarVolume = v => Math.round(v * 100) + '%';
   const formatarVelocidade = v => String(v).replace('.', ',') + 'x';
   const idiomaVoz = v => (v.lang || '').replace('_', '-').toLowerCase();
@@ -59,6 +59,7 @@
   chrome.storage.sync.get(PADRAO, r => {
     config = { ...PADRAO, ...r };
     $('ativo').checked = config.ativo !== false;
+    $('traduzir').checked = config.traduzir !== false;
     const vel = Math.min(2, Math.max(0.5, Number(config.velocidade) || 1));
     $('velocidade').value = vel;
     $('velValor').textContent = formatarVelocidade(vel);
@@ -73,6 +74,44 @@
 
   $('ativo').addEventListener('change', e => {
     chrome.storage.sync.set({ ativo: e.target.checked });
+  });
+
+  // Tradutor embutido do Chrome: o modelo é baixado uma vez e depois funciona sem internet.
+  const PAR = { sourceLanguage: 'en', targetLanguage: 'pt' };
+
+  function mostrarSituacao(texto, podeBaixar) {
+    $('situacao').textContent = texto;
+    $('baixar').hidden = !podeBaixar;
+  }
+
+  async function verificarTradutor() {
+    const s = 'Translator' in self ? await Translator.availability(PAR) : 'unavailable';
+    if (s === 'available') mostrarSituacao('Tradutor pronto. Funciona no seu computador, sem internet.', false);
+    else if (s === 'unavailable') mostrarSituacao('Este Chrome não tem o tradutor embutido. Atualize o Chrome.', false);
+    else mostrarSituacao('Falta baixar o tradutor (só na primeira vez).', true);
+  }
+  verificarTradutor();
+
+  $('traduzir').addEventListener('change', e => {
+    chrome.storage.sync.set({ traduzir: e.target.checked });
+  });
+
+  $('baixar').addEventListener('click', async () => {
+    $('baixar').disabled = true;
+    $('situacao').textContent = 'Baixando… deixe esta janela aberta.';
+    try {
+      const t = await Translator.create({
+        ...PAR,
+        monitor: m => m.addEventListener('downloadprogress', e => {
+          $('situacao').textContent = `Baixando… ${Math.round(e.loaded * 100)}%. Deixe esta janela aberta.`;
+        })
+      });
+      t.destroy();
+      await verificarTradutor();
+    } catch (e) {
+      mostrarSituacao('O download não terminou. Confira a internet e tente de novo.', true);
+    }
+    $('baixar').disabled = false;
   });
 
   $('velocidade').addEventListener('input', e => {

@@ -1,5 +1,6 @@
 // Leitor de Texto — content script
 // Lê em voz alta (pt-BR) o texto selecionado, com barra de controles flutuante.
+// Texto em inglês é traduzido antes (fundo.js -> tradutor.js) e lido já em português.
 (() => {
   'use strict';
 
@@ -20,9 +21,10 @@
   const VEL_PASSO = 0.25;
   const VOL_PASSO = 0.1;
   const ATRASO_FALA_MS = 60;
+  const ESPERA_TRADUCAO_MS = 20000;
   const ID_FRAME = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
-  const config = { ativo: true, velocidade: 1, voz: '', volume: 1 };
+  const config = { ativo: true, traduzir: true, velocidade: 1, voz: '', volume: 1 };
 
   const estado = {
     texto: '',
@@ -39,6 +41,8 @@
     enfileiradoEm: 0
   };
 
+  let pedido = 0;          // número da seleção atual; traduções de seleções antigas são ignoradas
+  let preparando = false;  // esperando a tradução
   let textoNoMousedown = '';
   let vigia = null;
   let salvarVelTimer = null;
@@ -239,6 +243,8 @@
   }
 
   function parar() {
+    pedido++;
+    preparando = false;
     estado.geracao++;
     estado.ativo = false;
     estado.pausado = false;
@@ -289,10 +295,49 @@
     if (lendo) falarDe(pos); else atualizarBarra();
   }
 
-  function lerTexto(texto) {
-    estado.texto = texto;
+  async function lerTexto(texto, contexto) {
+    parar();
+    const meu = pedido;
     avisarOutrasLeituras();
+
+    let r = { texto, traduzido: false };
+    if (config.traduzir) {
+      preparando = true;
+      const demora = setTimeout(() => {
+        if (meu === pedido) { mostrarBarra(); mostrarLegenda('Traduzindo…'); }
+      }, 250);
+      r = await prepararTexto(texto, contexto);
+      clearTimeout(demora);
+      if (meu !== pedido) return;
+      preparando = false;
+    }
+
+    estado.texto = normalizarTexto(r.texto) || texto;
+    mostrarLegenda(r.traduzido ? estado.texto : AVISOS[r.aviso] || '', r.traduzido);
     falarDe(0);
+  }
+
+  const AVISOS = {
+    baixar: 'Para ouvir traduzido, clique no ícone da extensão e em "Baixar tradutor".',
+    indisponivel: 'Este Chrome não tem o tradutor embutido. Lendo sem traduzir.',
+    erro: 'Não consegui traduzir agora. Lendo sem traduzir.'
+  };
+
+  // Devolve o texto pronto para ler: traduzido, se estiver em inglês. Em caso de falha, o original.
+  async function prepararTexto(texto, contexto) {
+    const falha = { texto, traduzido: false, aviso: 'erro' };
+    let limite;
+    try {
+      const resposta = chrome.runtime.sendMessage({
+        alvo: 'fundo', texto, contexto, idiomaPagina: document.documentElement.lang || ''
+      });
+      const tempo = new Promise(ok => { limite = setTimeout(ok, ESPERA_TRADUCAO_MS, falha); });
+      return (await Promise.race([resposta, tempo])) || falha;
+    } catch (e) {
+      return falha; // extensão recarregada: a aba precisa de F5
+    } finally {
+      clearTimeout(limite);
+    }
   }
 
   // Vigia: se o Chrome "perder" o onend de um trecho, avança mesmo assim.
@@ -323,9 +368,10 @@
   }
 
   try {
-    chrome.storage.sync.get({ ativo: true, velocidade: 1, voz: '', volume: 1 }, r => {
+    chrome.storage.sync.get({ ativo: true, traduzir: true, velocidade: 1, voz: '', volume: 1 }, r => {
       if (chrome.runtime.lastError || !r) return;
       config.ativo = r.ativo !== false;
+      config.traduzir = r.traduzir !== false;
       config.velocidade = normalizarVelocidade(r.velocidade);
       config.voz = r.voz || '';
       config.volume = normalizarVolume(r.volume);
@@ -335,14 +381,15 @@
     chrome.storage.onChanged.addListener((mud, area) => {
       if (area === 'local') {
         const atual = mud.leitorAtual && mud.leitorAtual.newValue;
-        if (atual && atual.id !== ID_FRAME && estado.ativo) parar();
+        if (atual && atual.id !== ID_FRAME && (estado.ativo || preparando)) parar();
         return;
       }
       if (area !== 'sync') return;
       if (mud.ativo) {
         config.ativo = mud.ativo.newValue !== false;
-        if (!config.ativo && estado.ativo) parar();
+        if (!config.ativo && (estado.ativo || preparando)) parar();
       }
+      if (mud.traduzir) config.traduzir = mud.traduzir.newValue !== false;
       if (mud.voz) {
         config.voz = mud.voz.newValue || '';
         if (estado.ativo && !estado.pausado) falarDe(posicaoAtual());
@@ -386,6 +433,17 @@
     .velocidade { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; color: #cfd6e4; }
     .sep { width: 1px; height: 20px; background: rgba(255,255,255,.18); margin: 0 4px; }
     .fechar:hover { background: #e5484d; }
+    .legenda {
+      box-sizing: border-box; width: 0; min-width: 100%; margin-bottom: 6px; padding: 10px 12px;
+      max-height: 118px; overflow-y: auto;
+      background: #1f2430; color: #fff;
+      border: 1px solid rgba(255,255,255,.08); border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.35);
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    .legenda[hidden] { display: none; }
+    .legenda b { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; color: #7fb3ff; }
+    .legenda b[hidden] { display: none; }
   `;
 
   function criarBarra() {
@@ -402,6 +460,7 @@
     const raiz = host.attachShadow({ mode: 'closed' });
     raiz.innerHTML = `
       <style>${CSS}</style>
+      <div class="legenda" role="status" hidden><b>Inglês → Português</b><span></span></div>
       <div class="barra" role="toolbar" aria-label="Leitor de Texto">
         <button data-acao="voltar" title="Voltar 5 segundos">⏪ 5s</button>
         <button data-acao="alternar" class="principal" title="Pausar">⏸</button>
@@ -427,6 +486,9 @@
     el.volMenos = raiz.querySelector('[data-acao="volMenos"]');
     el.volMais = raiz.querySelector('[data-acao="volMais"]');
     el.volume = raiz.querySelector('.volume');
+    el.legenda = raiz.querySelector('.legenda');
+    el.legendaTitulo = el.legenda.querySelector('b');
+    el.legendaTexto = el.legenda.querySelector('span');
 
     // Não deixa o clique na barra apagar a seleção nem roubar o foco.
     barra.addEventListener('mousedown', e => e.preventDefault());
@@ -454,6 +516,14 @@
     if (!host.isConnected) (document.documentElement || document.body).appendChild(host);
     host.style.setProperty('display', 'block', 'important');
     atualizarBarra();
+  }
+
+  function mostrarLegenda(texto, traduzido = false) {
+    if (!host) criarBarra();
+    el.legendaTexto.textContent = texto;
+    el.legendaTitulo.hidden = !traduzido;
+    el.legenda.hidden = !texto;
+    el.legenda.scrollTop = 0;
   }
 
   function esconderBarra() {
@@ -489,6 +559,17 @@
     return sel ? sel.toString() : '';
   }
 
+  // Texto em volta da seleção: ajuda a saber o idioma quando só uma palavra foi selecionada.
+  function textoEmVolta() {
+    const sel = window.getSelection ? window.getSelection() : null;
+    let no = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
+    if (no && no.nodeType !== Node.ELEMENT_NODE) no = no.parentElement;
+    for (let i = 0; no && no !== document.body && i < 5; i++, no = no.parentElement) {
+      if (no.textContent.trim().length >= 80) return no.textContent.slice(0, 1500);
+    }
+    return '';
+  }
+
   const eventoNaBarra = e => !!host && typeof e.composedPath === 'function' && e.composedPath().includes(host);
 
   document.addEventListener('mousedown', e => {
@@ -503,14 +584,14 @@
       const texto = normalizarTexto(textoSelecionado());
       if (!texto || !/[\p{L}\p{N}]/u.test(texto)) return;
       // Clique que não mudou a seleção (ex.: barra de rolagem) não reinicia a leitura.
-      if (texto === antes && estado.ativo) return;
-      lerTexto(texto);
+      if (texto === antes && (estado.ativo || preparando)) return;
+      lerTexto(texto, textoEmVolta());
     }, 10);
   }, true);
 
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && estado.ativo) parar();
+    if (e.key === 'Escape' && (estado.ativo || preparando)) parar();
   }, true);
 
-  window.addEventListener('pagehide', () => { if (estado.ativo) parar(); });
+  window.addEventListener('pagehide', () => { if (estado.ativo || preparando) parar(); });
 })();
