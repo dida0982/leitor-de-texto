@@ -28,6 +28,7 @@ SHA256 = '75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc'
 
 THREADS = 2        # poucos núcleos, para não esquentar o computador
 OCIOSO_S = 5 * 60  # sem uso por 5 minutos, tira a voz da memória
+FOLGA_MS = 500     # som guardado à frente: evita picotar, principalmente em máquina virtual
 F_SETPIPE_SZ = 1031
 
 
@@ -60,13 +61,13 @@ def baixar_voz(progresso=lambda pct: None):
 def comando_de_som(taxa):
     """Programa que toca o som: PulseAudio, PipeWire ou ALSA, o que houver."""
     if shutil.which('paplay'):
-        return ['paplay', '--raw', '--format=s16le', f'--rate={taxa}', '--channels=1', '--latency-msec=120',
+        return ['paplay', '--raw', '--format=s16le', f'--rate={taxa}', '--channels=1', f'--latency-msec={FOLGA_MS}',
                 '--client-name=Leitor de Texto']
     if shutil.which('pw-cat'):
         return ['pw-cat', '--playback', '--raw', '--format=s16', f'--rate={taxa}', '--channels=1',
-                '--latency=120ms', '-']
+                f'--latency={FOLGA_MS}ms', '-']
     if shutil.which('aplay'):
-        return ['aplay', '-q', '-t', 'raw', '-f', 'S16_LE', '-r', str(taxa), '-c', '1']
+        return ['aplay', '-q', '-t', 'raw', '-f', 'S16_LE', '-r', str(taxa), '-c', '1', f'--buffer-time={FOLGA_MS * 1000}']
     raise RuntimeError('nenhum programa de som encontrado (paplay, pw-cat ou aplay)')
 
 
@@ -184,11 +185,7 @@ class Voz:
 
         gerador = threading.Thread(target=gerar, daemon=True)
         gerador.start()
-        tocador = subprocess.Popen(comando_de_som(taxa), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        try:
-            fcntl.fcntl(tocador.stdin, F_SETPIPE_SZ, 4096)  # buffer curto: pausar responde na hora
-        except OSError:
-            pass
+        tocador = None  # só abre quando já há som pronto, para não começar engasgando
         pedaco = 2 * (taxa // 20)  # 50 ms
         try:
             while numero == self.numero:
@@ -197,10 +194,18 @@ class Voz:
                 except queue.Empty:
                     continue
                 if som is None:
+                    if tocador is None:
+                        break
                     tocador.stdin.close()
                     while tocador.poll() is None and numero == self.numero:
                         time.sleep(0.03)
                     break
+                if tocador is None:
+                    tocador = subprocess.Popen(comando_de_som(taxa), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                    try:
+                        fcntl.fcntl(tocador.stdin, F_SETPIPE_SZ, 16384)  # cerca de 0,4 s
+                    except OSError:
+                        pass
                 for i in range(0, len(som), pedaco):
                     self.livre.wait()
                     if numero != self.numero:
@@ -208,9 +213,10 @@ class Voz:
                     tocador.stdin.write(som[i:i + pedaco])
                     tocador.stdin.flush()
         finally:
-            if tocador.poll() is None:
-                tocador.kill()
-            tocador.wait()
+            if tocador:
+                if tocador.poll() is None:
+                    tocador.kill()
+                tocador.wait()
 
 
 if __name__ == '__main__':
