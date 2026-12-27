@@ -28,7 +28,8 @@ SHA256 = '75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc'
 
 THREADS = 2        # poucos núcleos, para não esquentar o computador
 OCIOSO_S = 5 * 60  # sem uso por 5 minutos, tira a voz da memória
-FOLGA_MS = 500     # som guardado à frente: evita picotar, principalmente em máquina virtual
+FOLGA_MS = 500     # som guardado dentro do sistema de som
+RESERVA_S = 2.5    # som entregue à frente: a voz não picota se o computador parar por um instante
 F_SETPIPE_SZ = 1031
 
 
@@ -179,6 +180,7 @@ class _Leitura:
         self.falta = 0     # trecho de que se precisa agora
         self.tocador = None
         self.fim = 0.0     # quando acaba o som já entregue ao tocador
+        self.volume = voz.volume
         self.erro = None
         self.acabou = False
 
@@ -213,7 +215,7 @@ class _Leitura:
     def _abrir(self):
         self.tocador = subprocess.Popen(comando_de_som(self.taxa), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         try:
-            fcntl.fcntl(self.tocador.stdin, F_SETPIPE_SZ, 4096)
+            fcntl.fcntl(self.tocador.stdin, F_SETPIPE_SZ, 1 << 18)  # cabe a reserva inteira
         except OSError:
             pass
         self.fim = 0.0
@@ -248,6 +250,9 @@ class _Leitura:
             self.pos = 0
 
     def _acoes(self):
+        if self.volume != self.voz.volume:  # o som já entregue tem o volume antigo
+            self._fechar()
+            self.volume = self.voz.volume
         while True:
             try:
                 numero, acao, valor = self.voz.acoes.get_nowait()
@@ -266,10 +271,10 @@ class _Leitura:
                     self.pos = 2 * int(len(self._som(self.i)) * parte / 2)
 
     def _volume(self, som):
-        if self.voz.volume >= 1:
+        if self.volume >= 1:
             return som
         import numpy
-        return (numpy.frombuffer(som, '<i2') * self.voz.volume).astype('<i2').tobytes()
+        return (numpy.frombuffer(som, '<i2') * self.volume).astype('<i2').tobytes()
 
     def tocar(self):
         gerador = threading.Thread(target=self._gerar, daemon=True)
@@ -298,11 +303,14 @@ class _Leitura:
                         continue
                     if not self.tocador:
                         self._abrir()
+                    elif self.fim - time.monotonic() > RESERVA_S:
+                        time.sleep(0.02)
+                        continue
                     parte = som[self.pos:self.pos + pedaco]
                     self.tocador.stdin.write(self._volume(parte))
                     self.tocador.stdin.flush()
                     self.pos += len(parte)
-                    self.fim = max(self.fim, time.monotonic() + 0.1) + len(parte) / 2 / self.taxa
+                    self.fim = max(self.fim, time.monotonic() + 0.2) + len(parte) / 2 / self.taxa
             if self.erro:
                 raise self.erro
         finally:
