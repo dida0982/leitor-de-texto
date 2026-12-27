@@ -23,8 +23,8 @@ from pathlib import Path
 
 DADOS = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'leitor-de-texto'
 VOZ = DADOS / 'voz' / 'pt_BR-faber-medium.onnx'
-URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx'
-SHA256 = '858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7'
+URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx'
+SHA256 = '75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc'
 
 THREADS = 2        # poucos núcleos, para não esquentar o computador
 OCIOSO_S = 5 * 60  # sem uso por 5 minutos, tira a voz da memória
