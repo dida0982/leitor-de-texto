@@ -106,6 +106,8 @@ Exemplos de traduções feitas pelo programa:
 
 A mesma ideia, para Kali, Debian, Ubuntu e derivados com X11. Selecione um texto em qualquer programa, inclusive no terminal, e a voz lê em português; se estiver em inglês, traduz antes.
 
+![Teste no terminal do Kali: a frase em inglês foi lida traduzida e a frase em português foi lida como está](prints/linux-terminal.png)
+
 **Instalar ou atualizar** (no terminal, sem `sudo`):
 
 ```bash
@@ -126,7 +128,7 @@ O ícone perto do relógio tem a velocidade (0,75x a 2x), a tradução e a opç�
 
 **Em máquina virtual:** o programa ignora o texto que o VirtualBox traz do Windows, e o programa para Windows ignora a janela do VirtualBox. Assim as duas vozes não falam juntas.
 
-**Situação dos testes:** seleção, voz, pausa, parada e atalhos foram testados numa tela X11 virtual. Não funciona em sessões Wayland.
+**Testado em:** Kali Linux 2026.4 (Xfce, X11), dentro do VirtualBox. Não funciona em sessões Wayland.
 
 **Privacidade:** o texto não sai do computador. As 50 últimas leituras (80 primeiros caracteres de cada) ficam em `~/.local/share/leitor-de-texto/registro.txt`.
 
@@ -162,6 +164,7 @@ O ícone perto do relógio tem a velocidade (0,75x a 2x), a tradução e a opç�
 
 - `node ferramentas/testar_idioma.js`: 20 casos de detecção de idioma, com palavras soltas, ambíguas e textos misturados.
 - `node ferramentas/testar_no_chrome.js . saida`: abre o Chrome num perfil temporário, traduz e lê de verdade e gera os prints deste README (Windows).
+- `ferramentas/testar_linux.py`: no Linux, com o leitor aberto, seleciona frases no terminal e confere a tradução e o som.
 
 ## Limitações
 
