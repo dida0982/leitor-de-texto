@@ -98,33 +98,41 @@ def _piper():
 
 
 class Voz:
+    """Fala em segundo plano. Os comandos podem vir de qualquer thread e valem na hora."""
+
     def __init__(self, ao_errar=lambda e: None):
         self.pedidos = queue.Queue()
+        self.acoes = queue.Queue()
         self.numero = 0  # muda a cada pedido: o que for de um número antigo é descartado
         self.lendo = False
-        self.livre = threading.Event()  # desligado = pausado
-        self.livre.set()
+        self.pausado = False
+        self.volume = 1.0
         self.ao_errar = ao_errar
         self.modelo = None
         threading.Thread(target=self._laco, daemon=True).start()
 
-    # Comandos (podem vir de qualquer thread)
+    # Comandos
     def falar(self, texto, velocidade=1.0):
         self.numero += 1
-        self.livre.set()
+        self.pausado = False
         self.lendo = True
         self.pedidos.put((self.numero, texto, velocidade))
 
     def parar(self):
         self.numero += 1
-        self.lendo = False
-        self.livre.set()
+        self.lendo = self.pausado = False
 
     def pausar(self):
-        if not self.livre.is_set():
-            self.livre.set()
-        elif self.lendo:
-            self.livre.clear()
+        if self.lendo:
+            self.pausado = not self.pausado
+
+    def pular(self, segundos):
+        if self.lendo:
+            self.acoes.put((self.numero, 'pular', segundos))
+
+    def mudar_velocidade(self, velocidade):
+        if self.lendo:
+            self.acoes.put((self.numero, 'velocidade', velocidade))
 
     # Trabalho
     def _carregar(self):
@@ -150,73 +158,159 @@ class Voz:
             if numero != self.numero:
                 continue
             try:
-                self._ler(numero, texto, velocidade)
+                _Leitura(self, numero, texto, velocidade).tocar()
             except Exception as e:
                 if numero == self.numero:
                     self.ao_errar(e)
             if numero == self.numero:
-                self.lendo = False
+                self.lendo = self.pausado = False
 
-    def _ler(self, numero, texto, velocidade):
-        modelo = self._carregar()
-        taxa = modelo.config.sample_rate
-        ajuste = _piper()[2](length_scale=1 / velocidade)
-        sons = queue.Queue(maxsize=2)  # prepara no máximo 2 sons à frente
 
-        def por(item):
-            while numero == self.numero:
-                try:
-                    return sons.put(item, timeout=0.1)
-                except queue.Full:
-                    pass
+class _Leitura:
+    """Uma leitura: gera cada trecho pouco antes de precisar e toca, podendo pular e pausar."""
 
-        def gerar():
-            try:
-                for trecho in em_trechos(texto):
-                    for som in modelo.synthesize(trecho, ajuste):
-                        # respiro entre as frases
-                        por(som.audio_int16_bytes + bytes(2 * int(taxa * 0.18 / velocidade)))
-                        if numero != self.numero:
-                            return
-            except Exception as e:
-                self.ao_errar(e)
-            finally:
-                por(None)
+    def __init__(self, voz, numero, texto, velocidade):
+        self.voz, self.numero, self.velocidade = voz, numero, velocidade
+        self.modelo = voz._carregar()
+        self.taxa = self.modelo.config.sample_rate
+        self.trechos = list(em_trechos(texto))
+        self.sons = {}     # trecho -> som pronto
+        self.i = self.pos = 0  # trecho e byte que vão para o tocador
+        self.falta = 0     # trecho de que se precisa agora
+        self.tocador = None
+        self.fim = 0.0     # quando acaba o som já entregue ao tocador
+        self.erro = None
+        self.acabou = False
 
-        gerador = threading.Thread(target=gerar, daemon=True)
-        gerador.start()
-        tocador = None  # só abre quando já há som pronto, para não começar engasgando
-        pedaco = 2 * (taxa // 20)  # 50 ms
+    def valendo(self):
+        return self.numero == self.voz.numero and self.erro is None and not self.acabou
+
+    # --- gerar ---
+    def _gerar(self):
+        Ajuste = _piper()[2]
         try:
-            while numero == self.numero:
-                try:
-                    som = sons.get(timeout=0.1)
-                except queue.Empty:
+            while self.valendo():
+                quero = [k for k in range(self.falta, min(self.falta + 3, len(self.trechos))) if k not in self.sons]
+                if not quero:
+                    time.sleep(0.03)
                     continue
-                if som is None:
-                    if tocador is None:
+                v = self.velocidade
+                som = b''.join(s.audio_int16_bytes for s in
+                               self.modelo.synthesize(self.trechos[quero[0]], Ajuste(length_scale=1 / v)))
+                som += bytes(2 * int(self.taxa * 0.18 / v))  # respiro entre as frases
+                if v == self.velocidade:
+                    self.sons[quero[0]] = som
+        except Exception as e:
+            self.erro = e
+
+    def _som(self, k):
+        self.falta = k
+        while k not in self.sons and self.valendo():
+            time.sleep(0.01)
+        return self.sons.get(k, b'')
+
+    # --- tocador ---
+    def _abrir(self):
+        self.tocador = subprocess.Popen(comando_de_som(self.taxa), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            fcntl.fcntl(self.tocador.stdin, F_SETPIPE_SZ, 4096)
+        except OSError:
+            pass
+        self.fim = 0.0
+
+    def _fechar(self):
+        """Corta o som na hora e volta para o ponto que estava sendo ouvido."""
+        if not self.tocador:
+            return
+        if self.tocador.poll() is None:
+            self.tocador.kill()
+        self.tocador.wait()
+        try:
+            self.tocador.stdin.close()
+        except OSError:
+            pass
+        self.tocador = None
+        nao_ouvido = max(0.0, self.fim - time.monotonic())
+        self._andar(-2 * int(nao_ouvido * self.taxa))
+
+    def _andar(self, n):
+        self.pos += n
+        while self.pos < 0 and self.i > 0:
+            self.i -= 1
+            self.pos += len(self._som(self.i))
+        self.pos = max(0, self.pos)
+        while self.i < len(self.trechos) and self.pos >= len(self._som(self.i)):
+            if not self.valendo():
+                return
+            self.pos -= len(self.sons[self.i])
+            self.i += 1
+        if self.i >= len(self.trechos):
+            self.pos = 0
+
+    def _acoes(self):
+        while True:
+            try:
+                numero, acao, valor = self.voz.acoes.get_nowait()
+            except queue.Empty:
+                return
+            if numero != self.numero:
+                continue
+            self._fechar()
+            if acao == 'pular':
+                self._andar(2 * int(valor * self.taxa))
+            elif valor != self.velocidade:
+                parte = self.pos / max(1, len(self._som(self.i))) if self.i < len(self.trechos) else 0
+                self.velocidade = valor
+                self.sons.clear()
+                if self.i < len(self.trechos):
+                    self.pos = 2 * int(len(self._som(self.i)) * parte / 2)
+
+    def _volume(self, som):
+        if self.voz.volume >= 1:
+            return som
+        import numpy
+        return (numpy.frombuffer(som, '<i2') * self.voz.volume).astype('<i2').tobytes()
+
+    def tocar(self):
+        gerador = threading.Thread(target=self._gerar, daemon=True)
+        gerador.start()
+        pedaco = 2 * (self.taxa // 20)  # 50 ms
+        try:
+            while self.valendo():
+                self._acoes()
+                if self.voz.pausado:
+                    self._fechar()
+                    time.sleep(0.03)
+                elif self.i >= len(self.trechos):
+                    if not self.tocador or self.tocador.poll() is not None:
                         break
-                    tocador.stdin.close()
-                    while tocador.poll() is None and numero == self.numero:
-                        time.sleep(0.03)
-                    break
-                if tocador is None:
-                    tocador = subprocess.Popen(comando_de_som(taxa), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-                    try:
-                        fcntl.fcntl(tocador.stdin, F_SETPIPE_SZ, 16384)  # cerca de 0,4 s
-                    except OSError:
-                        pass
-                for i in range(0, len(som), pedaco):
-                    self.livre.wait()
-                    if numero != self.numero:
-                        break
-                    tocador.stdin.write(som[i:i + pedaco])
-                    tocador.stdin.flush()
+                    if not self.tocador.stdin.closed:
+                        self.tocador.stdin.close()
+                    time.sleep(0.03)
+                else:
+                    self.falta = self.i
+                    som = self.sons.get(self.i)
+                    if som is None:
+                        time.sleep(0.01)
+                        continue
+                    if self.pos >= len(som):
+                        self.i, self.pos = self.i + 1, 0
+                        continue
+                    if not self.tocador:
+                        self._abrir()
+                    parte = som[self.pos:self.pos + pedaco]
+                    self.tocador.stdin.write(self._volume(parte))
+                    self.tocador.stdin.flush()
+                    self.pos += len(parte)
+                    self.fim = max(self.fim, time.monotonic() + 0.1) + len(parte) / 2 / self.taxa
+            if self.erro:
+                raise self.erro
         finally:
-            if tocador:
-                if tocador.poll() is None:
-                    tocador.kill()
-                tocador.wait()
+            if self.tocador:
+                if self.tocador.poll() is None:
+                    self.tocador.kill()
+                self.tocador.wait()
+            self.acabou = True
 
 
 if __name__ == '__main__':

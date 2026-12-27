@@ -38,6 +38,21 @@ main() {
   "$py" "$app/linux/voz.py" --baixar
   "$py" "$app/windows/traducao.py" --baixar
 
+  # Em máquina virtual, o som do sistema fica sem folga e pode picotar.
+  local som="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d/51-leitor-de-texto.conf"
+  if systemd-detect-virt --quiet --vm 2>/dev/null && command -v wireplumber >/dev/null && [ ! -f "$som" ]; then
+    mkdir -p "$(dirname "$som")"
+    cat > "$som" <<'FIM'
+# Criado pelo Leitor de Texto: folga de som para máquina virtual. Pode apagar para voltar ao padrão.
+monitor.alsa.rules = [
+  { matches = [ { node.name = "~alsa_output.*" } ]
+    actions = { update-props = { api.alsa.headroom = 4096 } } }
+]
+FIM
+    systemctl --user restart wireplumber || true
+    sleep 2
+  fi
+
   echo "[5/5] Criando os atalhos"
   local apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications" auto="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
   mkdir -p "$apps" "$auto"

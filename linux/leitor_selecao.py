@@ -4,6 +4,9 @@ Fica perto do relógio e lê em voz alta, em português, qualquer texto que voc�
 selecionar em qualquer programa. Se estiver em inglês, já lê traduzido
 (../windows/traducao.py, o mesmo tradutor da versão para Windows).
 
+Enquanto lê, aparece uma barra com pausa, volta e avança 5 segundos,
+velocidade, volume e parar (barra.py).
+
 Atalhos:
   Esc            para a leitura
   Ctrl+Alt+P     pausa e continua
@@ -34,15 +37,16 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 from Xlib import X, XK, display, error
-from Xlib.ext import xinput
+from Xlib.ext import res, xinput
 
 import traducao
 import voz as modulo_voz
+from barra import Barra
 
 NOME = 'Leitor de Texto'
 DADOS = modulo_voz.DADOS
 ARQ_CONFIG = DADOS / 'config.json'
-CONFIG_PADRAO = {'ligado': True, 'traduzir': True, 'velocidade': 1.25}
+CONFIG_PADRAO = {'ligado': True, 'traduzir': True, 'velocidade': 1.25, 'volume': 100}
 VELOCIDADES = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
 AUTOSTART = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'autostart/leitor-de-texto.desktop'
 
@@ -82,6 +86,7 @@ def registrar(linha):
 
 
 voz = modulo_voz.Voz(ao_errar=lambda e: registrar(f'erro na voz: {e!r}'))
+voz.volume = config['volume'] / 100
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +139,35 @@ class Entrada(threading.Thread):
 
 
 # ---------------------------------------------------------------------------
+# De quem é a seleção
+# ---------------------------------------------------------------------------
+# Programas que põem texto na seleção sem a pessoa selecionar nada: a ponte com o Windows das
+# máquinas virtuais e os históricos de área de transferência.
+NAO_LER_DE = {'segundo plano', 'VBoxClient', 'vmtoolsd', 'spice-vdagent', 'xfce4-clipman',
+              'clipit', 'parcellite', 'copyq', 'klipper'}
+
+
+class DonoDaSelecao:
+    def __init__(self):
+        self.d = display.Display()
+        self.primaria = self.d.intern_atom('PRIMARY')
+
+    def programa(self):
+        try:
+            janela = self.d.get_selection_owner(self.primaria)
+            if not janela:
+                return ''
+            for r in self.d.res_query_client_ids([{'client': janela.id, 'mask': res.LocalClientPIDMask}]).ids:
+                if r.value:
+                    comando = Path(f'/proc/{r.value[0]}/comm')
+                    # O processo já saiu: é um serviço de fundo, não um programa com janela.
+                    return comando.read_text().strip() if comando.exists() else 'segundo plano'
+        except Exception:
+            pass
+        return ''
+
+
+# ---------------------------------------------------------------------------
 # Programa
 # ---------------------------------------------------------------------------
 def limpar(texto):
@@ -149,6 +183,8 @@ class Leitor:
         self.cliques = 0
         self.espera = None
         self.ultimo = ('', -10.0)
+        self.dono = DonoDaSelecao()
+        self.barra = Barra(self, voz, config)
         self.numero = 0  # a tradução de uma seleção antiga não fala por cima da nova
 
         self.selecao = Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY)
@@ -212,7 +248,11 @@ class Leitor:
         self.espera = None
         self.mudou = False
         if config['ligado']:
-            self.selecao.request_text(self.recebeu)
+            programa = self.dono.programa()
+            if programa in NAO_LER_DE:
+                registrar(f'ignorado: texto de {programa}')
+            else:
+                self.selecao.request_text(self.recebeu)
         return False
 
     def recebeu(self, _selecao, texto, *_):
@@ -235,6 +275,7 @@ class Leitor:
         if numero != self.numero:
             return
         voz.falar(texto, config['velocidade'])
+        GLib.idle_add(self.barra.mostrar, texto if traduziu else '')
         registrar(f"{'(traduzido) ' if traduziu else ''}{texto[:80]!r}")
 
     def parar(self):
@@ -259,6 +300,12 @@ class Leitor:
     def mudar_velocidade(self, valor):
         config['velocidade'] = valor
         gravar_config()
+        voz.mudar_velocidade(valor)
+
+    def mudar_volume(self, valor):
+        config['volume'] = valor
+        gravar_config()
+        voz.volume = valor / 100
 
     def alternar_inicio(self):
         if AUTOSTART.exists():
@@ -288,6 +335,11 @@ class Leitor:
             item(f'{v:g}x'.replace('.', ','), lambda v=v: self.mudar_velocidade(v), config['velocidade'] == v, sub, True)
         pai.set_submenu(sub)
         m.append(pai)
+        sub2, pai2 = Gtk.Menu(), Gtk.MenuItem(label='Volume')
+        for v in (100, 80, 60, 40, 20):
+            item(f'{v}%', lambda v=v: self.mudar_volume(v), config['volume'] == v, sub2, True)
+        pai2.set_submenu(sub2)
+        m.append(pai2)
         item('Traduzir inglês para português', lambda: self.alternar('traduzir'), config['traduzir'])
         item('Abrir ao ligar o computador', self.alternar_inicio, AUTOSTART.exists())
         m.append(Gtk.SeparatorMenuItem())
@@ -309,6 +361,7 @@ def main():
     leitor = Leitor()
     if '--mostrar' in sys.argv:
         voz.falar('Leitor de texto ligado. Selecione um texto em qualquer programa para eu ler.', config['velocidade'])
+        leitor.barra.mostrar('')
     registrar('leitor aberto')
     Gtk.main()
     leitor.parar()
