@@ -1,11 +1,12 @@
 # Leitor de Texto: lê em voz alta e traduz do inglês
 
-São duas ferramentas que se completam:
+São três ferramentas que se completam:
 
 | Ferramenta | Onde lê |
 |---|---|
 | **Extensão do Chrome** | qualquer site |
 | **[Programa para Windows](#programa-para-windows)** | qualquer programa: Word, WhatsApp, VS Code, PDF, Bloco de Notas... |
+| **[Programa para Linux](#programa-para-linux)** | qualquer programa no Kali, Debian, Ubuntu e derivados |
 
 A extensão do Google Chrome (Manifest V3) lê em voz alta, em português do Brasil, **qualquer texto que você selecionar em qualquer site**. Se a palavra ou o texto estiver **em inglês, a voz já lê traduzido para o português**. Você seleciona com o mouse, solta o botão e a leitura começa. Uma barra flutuante permite pausar, voltar, avançar, mudar a velocidade e o volume.
 
@@ -101,6 +102,34 @@ Exemplos de traduções feitas pelo programa:
 
 **Privacidade:** o texto não sai do computador. As 50 últimas leituras (80 primeiros caracteres de cada) ficam em `%APPDATA%\LeitorSelecao\registro.txt`, para conferir se está funcionando.
 
+## Programa para Linux
+
+A mesma ideia, para Kali, Debian, Ubuntu e derivados com X11. Selecione um texto em qualquer programa, inclusive no terminal, e a voz lê em português; se estiver em inglês, traduz antes.
+
+**Instalar ou atualizar** (no terminal, sem `sudo`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dida0982/leitor-de-texto/main/linux/instalar.sh | bash
+```
+
+Ele baixa a voz (63 MB) e o tradutor (cerca de 66 MB) uma vez só e passa a abrir com o sistema. Se faltar algum pacote, pede a sua senha para instalar. Tudo fica em `~/.local/share/leitor-de-texto`.
+
+| Atalho | O que faz |
+|---|---|
+| Esc | para a leitura |
+| Ctrl+Alt+P | pausa e continua |
+| Ctrl+Alt+J | liga e desliga a leitura automática |
+
+O ícone perto do relógio tem a velocidade (0,75x a 2x), a tradução e a opção de abrir com o sistema.
+
+**Como funciona:** no X11, o texto selecionado já fica disponível na "seleção primária", então o programa não copia nada nem mexe na área de transferência. A voz é a "faber", do [Piper](https://github.com/OHF-Voice/piper1-gpl), que roda no próprio computador com 2 threads. A tradução é a mesma do programa para Windows. Os dois modelos saem da memória após 5 minutos sem uso.
+
+**Em máquina virtual:** o programa ignora o texto que o VirtualBox traz do Windows, e o programa para Windows ignora a janela do VirtualBox. Assim as duas vozes não falam juntas.
+
+**Situação dos testes:** seleção, voz, pausa, parada e atalhos foram testados numa tela X11 virtual. Não funciona em sessões Wayland.
+
+**Privacidade:** o texto não sai do computador. As 50 últimas leituras (80 primeiros caracteres de cada) ficam em `~/.local/share/leitor-de-texto/registro.txt`.
+
 ## Como funciona a extensão
 
 - **Captura da seleção:** um content script (`leitor.js`) escuta o `mouseup` em todas as páginas. Se houver texto selecionado diferente do que já está sendo lido, a leitura começa.
@@ -124,6 +153,7 @@ Exemplos de traduções feitas pelo programa:
 | `fundo.js` | service worker que liga as abas ao tradutor |
 | `popup.html` / `popup.js` | janela de configurações e download do tradutor |
 | `windows/` | programa para Windows (`leitor_selecao.py`) e a tradução dele (`traducao.py`) |
+| `linux/` | programa para Linux (`leitor_selecao.py`), a voz (`voz.py`) e o instalador (`instalar.sh`) |
 | `ferramentas/` | gerador das listas de palavras e testes |
 | `icones/` | ícones 16, 32, 48 e 128 px |
 | `COMO INSTALAR.txt` | passo a passo de instalação em português |
@@ -136,7 +166,7 @@ Exemplos de traduções feitas pelo programa:
 ## Limitações
 
 - Só traduz do inglês. Textos em outros idiomas são lidos como estão.
-- No programa para Windows, palavras soltas que existem nos dois idiomas, como "time", são lidas em português. Na extensão, a página em volta desempata.
+- Nos programas para Windows e Linux, palavras soltas que existem nos dois idiomas, como "time", são lidas em português. Na extensão, a página em volta desempata.
 - Uma palavra solta é traduzida sem o contexto da frase: "weather" vira "tempo", mas palavras com vários sentidos podem sair com outro. Selecionar a frase inteira dá um resultado melhor.
 
 ## Privacidade
@@ -151,4 +181,4 @@ A extensão pede as permissões `storage`, para guardar as suas preferências, e
 
 MIT. Veja [LICENSE](LICENSE).
 
-As listas em `palavras.js` foram geradas com os dados de frequência do [wordfreq](https://github.com/rspeer/wordfreq), sob CC BY-SA 4.0. O modelo do programa para Windows deriva do [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), de Jörg Tiedemann e Santhosh Thottingal, sob CC BY 4.0.
+As listas em `palavras.js` foram geradas com os dados de frequência do [wordfreq](https://github.com/rspeer/wordfreq), sob CC BY-SA 4.0. O modelo de tradução dos programas para Windows e Linux deriva do [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), de Jörg Tiedemann e Santhosh Thottingal, sob CC BY 4.0. No Linux, a voz usa o pacote [piper-tts](https://pypi.org/project/piper-tts/) (GPL-3.0), instalado à parte pelo `pip`.
