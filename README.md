@@ -122,11 +122,15 @@ Ele baixa a voz (63 MB) e o tradutor (cerca de 66 MB) uma vez só e passa a abri
 | Ctrl+Alt+P | pausa e continua |
 | Ctrl+Alt+J | liga e desliga a leitura automática |
 
-O ícone perto do relógio tem a velocidade (0,75x a 2x), a tradução e a opção de abrir com o sistema.
+Enquanto lê, aparece uma barra no canto da tela, com a tradução, pausa, voltar e avançar 5 segundos, velocidade (0,5x a 2x), volume e parar. Dá para arrastá-la pelo fundo.
+
+![Barra de controles do programa para Linux, com a tradução](prints/linux-barra.png)
+
+O ícone perto do relógio tem as mesmas opções de velocidade e volume, a tradução e a opção de abrir com o sistema.
 
 **Como funciona:** no X11, o texto selecionado já fica disponível na "seleção primária", então o programa não copia nada nem mexe na área de transferência. A voz é a "faber", do [Piper](https://github.com/OHF-Voice/piper1-gpl), que roda no próprio computador com 2 threads. A tradução é a mesma do programa para Windows. Os dois modelos saem da memória após 5 minutos sem uso.
 
-**Em máquina virtual:** o programa ignora o texto que o VirtualBox traz do Windows, e o programa para Windows ignora a janela do VirtualBox. Assim as duas vozes não falam juntas.
+**Em máquina virtual:** o programa confere qual processo é o dono da seleção e ignora o texto que o VirtualBox traz do Windows. O instalador também aumenta a folga de som do PipeWire, para a voz não picotar; o programa para Windows ignora a janela do VirtualBox. Assim as duas vozes não falam juntas.
 
 **Testado em:** Kali Linux 2026.4 (Xfce, X11), dentro do VirtualBox. Não funciona em sessões Wayland.
 
@@ -155,7 +159,7 @@ O ícone perto do relógio tem a velocidade (0,75x a 2x), a tradução e a opç�
 | `fundo.js` | service worker que liga as abas ao tradutor |
 | `popup.html` / `popup.js` | janela de configurações e download do tradutor |
 | `windows/` | programa para Windows (`leitor_selecao.py`) e a tradução dele (`traducao.py`) |
-| `linux/` | programa para Linux (`leitor_selecao.py`), a voz (`voz.py`) e o instalador (`instalar.sh`) |
+| `linux/` | programa para Linux (`leitor_selecao.py`), a voz (`voz.py`), a barra (`barra.py`) e o instalador (`instalar.sh`) |
 | `ferramentas/` | gerador das listas de palavras e testes |
 | `icones/` | ícones 16, 32, 48 e 128 px |
 | `COMO INSTALAR.txt` | passo a passo de instalação em português |
@@ -165,6 +169,7 @@ O ícone perto do relógio tem a velocidade (0,75x a 2x), a tradução e a opç�
 - `node ferramentas/testar_idioma.js`: 20 casos de detecção de idioma, com palavras soltas, ambíguas e textos misturados.
 - `node ferramentas/testar_no_chrome.js . saida`: abre o Chrome num perfil temporário, traduz e lê de verdade e gera os prints deste README (Windows).
 - `ferramentas/testar_linux.py`: no Linux, com o leitor aberto, seleciona frases no terminal e confere a tradução e o som.
+- `ferramentas/medir_som.py` e `ferramentas/comparar_som.sh`: medem pausas do sistema e falhas de som, para quando a voz picota.
 
 ## Limitações
 
