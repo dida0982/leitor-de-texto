@@ -1,7 +1,8 @@
 """Detecta texto em inglês e traduz para o português do Brasil, no próprio computador.
 
 Modelo: Argos Translate en->pt-BR, aberto e gratuito. É baixado uma vez para
-%APPDATA%\\LeitorSelecao\\modelo e depois funciona sem internet.
+%APPDATA%\\LeitorSelecao\\modelo (no Linux, ~/.local/share/leitor-de-texto/modelo)
+e depois funciona sem internet.
 As listas de palavras são as mesmas da extensão (../palavras.js).
 
     py traducao.py --baixar            baixa o modelo
@@ -21,7 +22,10 @@ import zipfile
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent
-DADOS = Path(os.environ.get('APPDATA') or PASTA) / 'LeitorSelecao'
+if sys.platform == 'win32':
+    DADOS = Path(os.environ.get('APPDATA') or PASTA) / 'LeitorSelecao'
+else:
+    DADOS = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'leitor-de-texto'
 MODELO = DADOS / 'modelo'
 URL = 'https://argos-net.com/v1/translate-en_pb-1_9.argosmodel'
 SHA256 = '1d1cd5e9540c6b38c258bed002a42d3b311b8a189acb74feaa311ef30d175c5b'

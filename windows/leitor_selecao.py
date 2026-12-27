@@ -58,7 +58,10 @@ CONFIG_PADRAO = {
 TAXAS = {0.75: -3, 1.0: 0, 1.25: 2, 1.5: 4, 1.75: 5, 2.0: 7}
 
 # Programas em que o leitor não age
-IGNORAR_SEMPRE = {'explorer.exe'}  # Área de Trabalho e pastas: Ctrl+Insert copiaria arquivos
+IGNORAR_SEMPRE = {
+    'explorer.exe',      # Área de Trabalho e pastas: Ctrl+Insert copiaria arquivos
+    'virtualboxvm.exe',  # máquina virtual: lá dentro quem lê é a versão para Linux
+}
 NAVEGADOR_COM_EXTENSAO = {'chrome.exe'}
 
 user32 = ctypes.windll.user32
